@@ -47,6 +47,7 @@
   .tabs { display: flex; border-bottom: 1px solid #EEE; position: sticky; top: 52px; background: #FFF; z-index: 4; }
   .tab { flex: 1; padding: 13px 0; font-size: 14px; color: #888; text-align: center; }
   .tab.on { color: #111; font-weight: 700; border-bottom: 2px solid #111; }
+  button.tab { color: #111; }
   .detail-img { margin: 0 16px 8px; height: 260px; background: #F7F5F2; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #BBB; font-size: 13px; }
   .detail-img:first-of-type { margin-top: 16px; }
   .size-table { margin: 24px 16px; }
@@ -78,7 +79,10 @@
   .warn { font-size: 13px; color: #E5484D; margin: 4px 0 8px; }
   .sheet .bottom-bar { position: sticky; transform: none; left: 0; margin: 8px -16px 0; width: auto; }
 
-  .fit-review { margin: 0 0 16px; border: 1px solid #DEE6EF; border-radius: 10px; background: #F6F8FB; color: #233B56; }
+  /* 상품 상세 리뷰 */
+  .product-reviews { margin: 24px 16px; scroll-margin-top: 108px; }
+  .product-reviews h2 { margin-bottom: 10px; font-size: 16px; }
+  .fit-review { border: 1px solid #DEE6EF; border-radius: 10px; background: #F6F8FB; color: #233B56; }
   .fit-review-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 10px 13px; text-align: left; font-size: 14px; font-weight: 700; }
   .fit-review-toggle [aria-hidden] { font-size: 18px; line-height: 1; }
   .fit-review-content { padding: 0 13px 13px; }
@@ -211,7 +215,7 @@ function go(page, productId) {
   state.page = page;
   if (productId) state.productId = productId;
   state.sheetOpen = false; state.selectedSize = null; state.warn = false;
-  state.fitReview = null;
+  state.fitReview = page === "detail" ? { open: false, height: "", weight: "", view: null } : null;
   render(); window.scrollTo(0, 0);
 }
 
@@ -274,6 +278,7 @@ function HomePage() {
 // ===================================================
 function DetailPage() {
   const p = findProduct(state.productId);
+  const fitReviews = denimFitReviews(p);
   const detailImages = Array.from({ length: 12 }, (_, i) => `<div class="detail-img">상세 이미지 ${i + 1}/12</div>`).join("");
   // 실측 사이즈 표: 상세 이미지 12장 아래, 페이지 맨 아래에 있음
   const sizeTable = p.measure ? `
@@ -292,9 +297,15 @@ function DetailPage() {
       ${priceRow(p)}
       <p class="rv">★ ${p.rating} · 리뷰 ${p.reviews}</p>
     </div>
-    <div class="tabs"><span class="tab on">상품정보</span><span class="tab">리뷰 ${p.reviews}</span><span class="tab">문의</span></div>
+    <div class="tabs"><span class="tab on">상품정보</span>${fitReviews.length
+      ? `<button type="button" class="tab" aria-controls="product-reviews" onclick="openProductReviews()" ${state.sheetOpen ? "disabled" : ""}>리뷰 ${p.reviews}</button>`
+      : `<span class="tab">리뷰 ${p.reviews}</span>`}<span class="tab">문의</span></div>
     ${detailImages}
     ${sizeTable}
+    ${fitReviews.length ? `<section id="product-reviews" class="product-reviews" aria-labelledby="product-reviews-title" tabindex="-1" ${state.sheetOpen ? "inert" : ""}>
+      <h2 id="product-reviews-title">리뷰</h2>
+      ${FitReview(p, fitReviews)}
+    </section>` : ""}
     <p class="notice">배송: 결제 후 1~3일 이내 출고 · 교환/반품: 수령 후 7일 이내 신청 가능</p>
     <div class="bottom-bar">
       <button class="heart" aria-label="찜하기">♡</button>
@@ -304,15 +315,13 @@ function DetailPage() {
 }
 
 // ===================================================
-// 6. 옵션 시트 (구매하기 → 사이즈 선택)
+// 6. 상품 상세 리뷰
 // ===================================================
-function openSheet() {
-  state.sheetOpen = true;
-  state.fitReview = { open: false, height: "", weight: "", view: null };
-  render();
+function openProductReviews() {
+  const reviews = document.getElementById("product-reviews");
+  reviews.focus({ preventScroll: true });
+  reviews.scrollIntoView({ block: "start" });
 }
-function closeSheet() { state.sheetOpen = false; state.selectedSize = null; state.warn = false; state.fitReview = null; render(); }
-function pickSize(size) { state.selectedSize = size; state.warn = false; render(); }
 
 const fitReviewHeightRange = 5;
 const fitReviewWeightRange = 5;
@@ -392,12 +401,18 @@ function showFitReviewResults(view) {
   }
 }
 
+// ===================================================
+// 7. 옵션 시트 (구매하기 → 사이즈 선택)
+// ===================================================
+function openSheet() { state.sheetOpen = true; render(); }
+function closeSheet() { state.sheetOpen = false; state.selectedSize = null; state.warn = false; render(); }
+function pickSize(size) { state.selectedSize = size; state.warn = false; render(); }
+
 function OptionSheet(p) {
-  const fitReviews = denimFitReviews(p);
   return `<div class="dim" onclick="closeSheet()"></div>
     <div class="sheet" role="dialog" aria-label="옵션 선택">
       <div class="handle"></div>
-      <div class="sheet-head"><b>옵션 선택</b></div>${fitReviews.length ? `\n      ${FitReview(p, fitReviews)}` : ""}
+      <div class="sheet-head"><b>옵션 선택</b></div>
       <p class="label">사이즈</p>
       ${p.sizes.map((s) => `
         <button class="radio ${state.selectedSize === s.size ? "on" : ""}" ${s.stock === "품절" ? "disabled" : ""} onclick="pickSize('${s.size}')">
@@ -420,7 +435,7 @@ function addToCart(buyNow) {
 }
 
 // ===================================================
-// 7. 화면: 장바구니
+// 8. 화면: 장바구니
 // ===================================================
 function changeQty(i, d) { state.cart[i].qty = Math.max(1, state.cart[i].qty + d); render(); }
 function removeItem(i) { state.cart.splice(i, 1); render(); }
@@ -444,7 +459,7 @@ function CartPage() {
 function order() { state.lastOrder = { count: cartCount(), total: cartTotal() }; state.cart = []; go("done"); }
 
 // ===================================================
-// 8. 화면: 주문 완료
+// 9. 화면: 주문 완료
 // ===================================================
 function DonePage() {
   const o = state.lastOrder || { count: 0, total: 0 };
@@ -454,7 +469,7 @@ function DonePage() {
 }
 
 // ===================================================
-// 9. 화면 그리기
+// 10. 화면 그리기
 // ===================================================
 function render() {
   const pages = { home: HomePage, detail: DetailPage, cart: CartPage, done: DonePage };
