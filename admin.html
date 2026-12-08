@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>데일리핏 운영자 · 데님 리뷰 검수</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #172234; background: #f2f5f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.5; }
+    [hidden] { display: none !important; }
+    a { color: #164e63; text-underline-offset: 3px; }
+    button, input, select, textarea { font: inherit; }
+    button { min-height: 42px; padding: 8px 14px; border: 1px solid #aab8c6; border-radius: 7px; background: #fff; color: inherit; font-weight: 650; cursor: pointer; }
+    button:disabled { cursor: default; opacity: .48; }
+    button[aria-pressed="true"], .primary { background: #183c51; border-color: #183c51; color: #fff; }
+    :focus-visible { outline: 3px solid #1985a1; outline-offset: 3px; }
+    .top { background: #fff; border-bottom: 1px solid #dce4ec; }
+    .wrap { width: min(100% - 32px, 980px); margin-inline: auto; }
+    .top .wrap { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-block: 14px; }
+    .roles, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .roles span { margin-right: 3px; font-size: 14px; }
+    main { padding-block: clamp(24px, 5vw, 50px); }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(24px, 4vw, 34px); line-height: 1.2; margin-bottom: 8px; }
+    h2 { font-size: 19px; }
+    .muted, .help { color: #4b5c6f; font-size: 14px; }
+    .tools { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; margin-top: 16px; align-items: start; }
+    .card { min-width: 0; background: #fff; border: 1px solid #dce4ec; border-radius: 12px; padding: clamp(16px, 3vw, 24px); }
+    .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .status { padding: 3px 10px; border-radius: 14px; color: #374459; background: #eaf0f5; font-size: 13px; font-weight: 700; }
+    .status[data-state="pending"] { background: #fdf0c6; color: #684400; }
+    .status[data-state="approved"] { background: #dbf1e8; color: #145940; }
+    .status[data-state="revision"] { background: #fbe6e6; color: #882b30; }
+    fieldset { padding: 0; margin: 12px 0 0; border: 0; min-width: 0; }
+    fieldset legend { padding: 0; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .wide { grid-column: 1 / -1; }
+    label { display: block; margin: 0 0 5px; font-weight: 650; font-size: 14px; }
+    input, select, textarea { width: 100%; min-height: 42px; padding: 9px 10px; border: 1px solid #aab8c6; border-radius: 7px; background: #fff; color: #172234; }
+    textarea { min-height: 78px; resize: vertical; }
+    input:disabled, select:disabled, textarea:disabled { background: #f4f6f8; opacity: 1; }
+    .errors { color: #9b2831; font-size: 13px; }
+    .errors:not(:empty) { margin-top: 4px; }
+    .actions { margin-top: 14px; }
+    .message { font-size: 14px; color: #145940; overflow-wrap: anywhere; }
+    .message:not(:empty) { margin-top: 12px; }
+    .message[data-error="true"] { color: #9b2831; }
+    .note { margin-top: 12px; background: #f2f5f8; padding: 10px 12px; border-radius: 7px; overflow-wrap: anywhere; }
+    .approved-list { margin: 0; padding: 0; list-style: none; }
+    .approved-list li { padding: 12px 0; border-top: 1px solid #e3eaf0; overflow-wrap: anywhere; }
+    .approved-list li p { font-size: 14px; margin-top: 4px; white-space: pre-wrap; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <strong>데일리핏 운영자</strong>
+      <div class="roles" role="group" aria-label="실습 역할">
+        <span aria-hidden="true">실습 역할</span>
+        <button type="button" id="author-role" aria-pressed="true">작성자</button>
+        <button type="button" id="reviewer-role" aria-pressed="false">검토자</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>와이드 데님 팬츠 리뷰 검수</h1>
+    <p class="muted">승인된 후기만 같은 브라우저의 고객 화면에 표시됩니다. 실습에는 가상 데이터를 사용해주세요.</p>
+    <div class="tools">
+      <a href="./a.html" target="_blank" rel="noopener">고객 화면 열기 (새 탭)</a>
+      <button type="button" id="reset-data">데이터 초기화</button>
+    </div>
+    <p class="message" id="feedback" role="status"></p>
+    <div class="grid">
+      <section class="card" aria-labelledby="submission-title">
+        <div class="card-head">
+          <h2 id="submission-title">착용 후기</h2>
+          <span class="status" id="submission-status"></span>
+        </div>
+        <p class="help" id="workflow-help"></p>
+        <p class="note" id="revision-note" hidden></p>
+        <form id="submission" novalidate>
+          <fieldset id="review-fields">
+            <legend class="help">상품 · 와이드 데님 팬츠</legend>
+            <div class="fields">
+              <div>
+                <label for="height">키 (cm)</label>
+                <input id="height" name="height" type="number" min="100" max="250" step="1" required aria-describedby="height-error">
+                <p class="errors" id="height-error"></p>
+              </div>
+              <div>
+                <label for="weight">몸무게 (kg)</label>
+                <input id="weight" name="weight" type="number" min="20" max="300" step="1" required aria-describedby="weight-error">
+                <p class="errors" id="weight-error"></p>
+              </div>
+              <div class="wide">
+                <label for="bought">구매 사이즈</label>
+                <select id="bought" name="bought" required>
+                  <option value="">사이즈 선택</option>
+                  <option>S</option><option>M</option><option>L</option>
+                </select>
+              </div>
+              <div class="wide">
+                <label for="review-text">착용 후기 (최대 300자)</label>
+                <textarea id="review-text" name="text" maxlength="300" required></textarea>
+              </div>
+            </div>
+          </fieldset>
+          <div class="actions" id="author-actions">
+            <button type="submit" class="primary" id="submit-review">검수 요청</button>
+            <button type="button" id="new-review" hidden>새 후기 입력</button>
+          </div>
+        </form>
+        <div id="reviewer-actions" hidden>
+          <label for="revision-reason">수정 요청 사유 (최대 200자)</label>
+          <textarea id="revision-reason" maxlength="200"></textarea>
+          <div class="actions">
+            <button type="button" class="primary" id="approve-review">승인</button>
+            <button type="button" id="request-revision">수정 요청</button>
+          </div>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="approved-title">
+        <div class="card-head"><h2 id="approved-title">검수 완료 후기</h2><span class="muted" id="approved-count"></span></div>
+        <ul class="approved-list" id="approved-reviews"></ul>
+      </section>
+    </div>
+  </main>
+  <script>
+    const storageKey = "dailyfit-mall:denim-review-workflow:v1";
+    const productId = "denim";
+    const sizes = ["S", "M", "L"];
+    const statusLabels = { empty: "미입력", pending: "검수 대기", approved: "검수 완료", revision: "수정 요청" };
+    const samples = [
+      { height: 165, weight: 55, bought: "M", text: "허리가 살짝 작아요. 평소 M인데 L도 괜찮았을 듯해요." },
+      { height: 168, weight: 53, bought: "M", text: "길이는 딱 좋고 허리는 조금 타이트해요." },
+      { height: 162, weight: 52, bought: "L", text: "한 치수 크게 샀더니 편하게 맞아요." }
+    ];
+    const byId = (id) => document.getElementById(id);
+    const form = byId("submission");
+    const fields = form.elements;
+    const reason = byId("revision-reason");
+    const emptyWorkflow = () => ({ submission: null, approved: [] });
+    let workflow = emptyWorkflow();
+    let loadedValue = null;
+    let role = "author";
+
+    const inRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+    function validReview(review) {
+      return review?.productId === productId &&
+        inRange(review.height, 100, 250) && inRange(review.weight, 20, 300) &&
+        sizes.includes(review.bought) && typeof review.text === "string" &&
+        review.text.trim().length > 0 && review.text.length <= 300;
+    }
+
+    function readWorkflow() {
+      loadedValue = localStorage.getItem(storageKey);
+      const saved = JSON.parse(loadedValue);
+      const submission = saved?.submission;
+      return {
+        submission: validReview(submission) && ["pending", "approved", "revision"].includes(submission.status) ? submission : null,
+        approved: Array.isArray(saved?.approved) ? saved.approved.filter((review) => validReview(review) && review.status === "approved") : []
+      };
+    }
+
+    function notify(message, error = false) {
+      const feedback = byId("feedback");
+      feedback.textContent = message;
+      feedback.dataset.error = String(error);
+    }
+
+    function showValidation() {
+      const heightError = (fields.height.value || fields.height.validity.badInput) &&
+        !inRange(fields.height.valueAsNumber, 100, 250) ? "키는 100~250cm의 정수로 입력해주세요." : "";
+      const weightError = (fields.weight.value || fields.weight.validity.badInput) &&
+        !inRange(fields.weight.valueAsNumber, 20, 300) ? "몸무게는 20~300kg의 정수로 입력해주세요." : "";
+      byId("height-error").textContent = heightError;
+      byId("weight-error").textContent = weightError;
+      fields.height.setAttribute("aria-invalid", String(Boolean(heightError)));
+      fields.weight.setAttribute("aria-invalid", String(Boolean(weightError)));
+      byId("submit-review").disabled = !validReview(reviewFromForm());
+      byId("request-revision").disabled = !reason.value.trim();
+    }
+
+    function reviewFromForm() {
+      return {
+        productId,
+        height: fields.height.valueAsNumber,
+        weight: fields.weight.valueAsNumber,
+        bought: fields.bought.value,
+        text: fields.text.value.trim()
+      };
+    }
+
+    function renderRoles() {
+      const status = workflow.submission?.status ?? "empty";
+      const canWrite = role === "author" && (status === "empty" || status === "revision");
+      const canReview = role === "reviewer" && status === "pending";
+      byId("author-role").setAttribute("aria-pressed", String(role === "author"));
+      byId("reviewer-role").setAttribute("aria-pressed", String(role === "reviewer"));
+      byId("review-fields").disabled = !canWrite;
+      byId("author-actions").hidden = role !== "author";
+      byId("submit-review").hidden = !canWrite;
+      byId("new-review").hidden = status !== "approved";
+      byId("reviewer-actions").hidden = !canReview;
+      byId("workflow-help").textContent = canWrite ? "필수 항목을 입력한 뒤 검수를 요청하세요."
+        : canReview ? "후기 내용을 확인한 뒤 승인하거나 수정 요청을 보내세요."
+        : status === "pending" ? "‘검토자’로 전환하면 이 후기를 검수할 수 있습니다."
+        : status === "approved" ? "검수 완료된 후기가 고객 화면에 반영됐습니다."
+        : "‘작성자’로 전환하면 후기를 입력하거나 수정할 수 있습니다.";
+      showValidation();
+    }
+
+    function renderWorkflow() {
+      const submission = workflow.submission;
+      const status = submission?.status ?? "empty";
+      const badge = byId("submission-status");
+      badge.textContent = statusLabels[status];
+      badge.dataset.state = status;
+      fields.height.value = submission?.height ?? "";
+      fields.weight.value = submission?.weight ?? "";
+      fields.bought.value = submission?.bought ?? "";
+      fields.text.value = submission?.text ?? "";
+      reason.value = "";
+      const note = byId("revision-note");
+      note.hidden = status !== "revision";
+      note.textContent = status === "revision" ? "수정 요청 사유 · " + submission.reason : "";
+
+      const approved = [...workflow.approved].reverse().concat(samples);
+      byId("approved-count").textContent = approved.length + "건";
+      byId("approved-reviews").replaceChildren(...approved.map((review) => {
+        const item = document.createElement("li");
+        const details = document.createElement("strong");
+        details.textContent = review.height + "cm · " + review.weight + "kg · 구매 사이즈 " + review.bought;
+        const text = document.createElement("p");
+        text.textContent = review.text;
+        item.append(details, text);
+        return item;
+      }));
+      renderRoles();
+    }
+
+    function syncWorkflow() {
+      try {
+        workflow = readWorkflow();
+        renderWorkflow();
+        return true;
+      } catch {
+        workflow = emptyWorkflow();
+        renderWorkflow();
+        notify("브라우저 저장 데이터를 불러오지 못했어요. 실습을 다시 시작하려면 ‘데이터 초기화’를 사용해주세요.", true);
+        return false;
+      }
+    }
+
+    function saveWorkflow(next, message) {
+      try {
+        if (localStorage.getItem(storageKey) !== loadedValue) {
+          if (syncWorkflow()) notify("다른 탭에서 데이터가 변경됐어요. 최신 내용을 확인해주세요.", true);
+          return;
+        }
+        const value = JSON.stringify(next);
+        localStorage.setItem(storageKey, value);
+        loadedValue = value;
+        workflow = next;
+        renderWorkflow();
+        notify(message);
+      } catch {
+        notify("브라우저에 저장하지 못했어요. 브라우저 저장 설정을 확인해주세요.", true);
+      }
+    }
+
+    byId("author-role").addEventListener("click", () => { role = "author"; renderRoles(); });
+    byId("reviewer-role").addEventListener("click", () => { role = "reviewer"; renderRoles(); });
+    form.addEventListener("input", showValidation);
+    reason.addEventListener("input", showValidation);
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const status = workflow.submission?.status ?? "empty";
+      const review = reviewFromForm();
+      if (role !== "author" || !["empty", "revision"].includes(status) || !validReview(review)) return;
+      saveWorkflow({ ...workflow, submission: { ...review, status: "pending" } }, "검수를 요청했어요.");
+    });
+
+    byId("request-revision").addEventListener("click", () => {
+      if (role !== "reviewer" || workflow.submission?.status !== "pending" || !reason.value.trim()) return;
+      saveWorkflow({ ...workflow, submission: { ...workflow.submission, status: "revision", reason: reason.value.trim() } }, "수정을 요청했어요.");
+    });
+
+    byId("approve-review").addEventListener("click", () => {
+      if (role !== "reviewer" || workflow.submission?.status !== "pending") return;
+      const approved = { ...workflow.submission, status: "approved" };
+      saveWorkflow({ submission: approved, approved: [...workflow.approved, approved] }, "승인한 후기가 고객 화면에 반영됐어요.");
+    });
+
+    byId("new-review").addEventListener("click", () => {
+      if (role !== "author" || workflow.submission?.status !== "approved") return;
+      saveWorkflow({ ...workflow, submission: null }, "새 후기를 입력할 수 있어요.");
+    });
+
+    byId("reset-data").addEventListener("click", () => {
+      if (!window.confirm("실습에서 추가한 후기와 진행 중인 검수를 초기화할까요?")) return;
+      try {
+        localStorage.removeItem(storageKey);
+        loadedValue = null;
+        workflow = emptyWorkflow();
+        role = "author";
+        renderWorkflow();
+        notify("초기 데이터로 돌아갔어요.");
+      } catch {
+        notify("브라우저 데이터를 초기화하지 못했어요.", true);
+      }
+    });
+
+    window.addEventListener("storage", (event) => {
+      if ((event.key === storageKey || event.key === null) && syncWorkflow()) {
+        notify("다른 탭에서 변경한 데이터를 불러왔어요.");
+      }
+    });
+
+    syncWorkflow();
+  </script>
+</body>
+</html>

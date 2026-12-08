@@ -325,15 +325,35 @@ function openProductReviews() {
 
 const fitReviewHeightRange = 5;
 const fitReviewWeightRange = 5;
+const denimReviewStorageKey = "dailyfit-mall:denim-review-workflow:v1";
 
 function denimFitReviews(p) {
   if (p.id !== "denim") return [];
-  return (p.sizeReview?.similar ?? []).flatMap((review) => {
+  const samples = (p.sizeReview?.similar ?? []).flatMap((review) => {
     const body = review.body?.match(/^(\d+(?:\.\d+)?)\s*cm\s*·\s*(\d+(?:\.\d+)?)\s*kg$/);
     if (!body || !review.text || !p.sizes.some((s) => s.size === review.bought)) return [];
     return [{ ...review, height: Number(body[1]), weight: Number(body[2]) }];
   });
+
+  let approved;
+  try {
+    approved = JSON.parse(localStorage.getItem(denimReviewStorageKey))?.approved;
+  } catch {
+    return samples;
+  }
+  if (!Array.isArray(approved)) return samples;
+
+  const additions = approved.filter((review) => (
+    review?.status === "approved" && review.productId === p.id &&
+    Number.isInteger(review.height) && review.height >= 100 && review.height <= 250 &&
+    Number.isInteger(review.weight) && review.weight >= 20 && review.weight <= 300 &&
+    p.sizes.some((size) => size.size === review.bought) &&
+    typeof review.text === "string" && review.text.trim() && review.text.length <= 300
+  )).map((review) => ({ ...review, body: `${review.height}cm · ${review.weight}kg` }));
+  return [...samples, ...additions];
 }
+
+const escapeReviewText = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 function FitReviewResults(p, reviews) {
   const { height, weight, view } = state.fitReview;
@@ -350,7 +370,7 @@ function FitReviewResults(p, reviews) {
       if (!group.length) return "";
       return `<section class="fit-review-group">
         <h4>구매 사이즈 ${size}</h4>
-        <ul>${group.map((review) => `<li><small>${review.body}</small><p>${review.text}</p></li>`).join("")}</ul>
+        <ul>${group.map((review) => `<li><small>${review.body}</small><p>${escapeReviewText(review.text)}</p></li>`).join("")}</ul>
       </section>`;
     }).join("")}`;
 }
@@ -400,6 +420,14 @@ function showFitReviewResults(view) {
     results.firstElementChild.scrollIntoView({ block: "nearest" });
   }
 }
+
+window.addEventListener("storage", (event) => {
+  if (event.key !== denimReviewStorageKey && event.key !== null) return;
+  const results = document.getElementById("fit-review-results");
+  if (!results || !state.fitReview?.view) return;
+  const p = findProduct(state.productId);
+  results.innerHTML = FitReviewResults(p, denimFitReviews(p));
+});
 
 // ===================================================
 // 7. 옵션 시트 (구매하기 → 사이즈 선택)
